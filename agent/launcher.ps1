@@ -20,6 +20,12 @@ function Write-LauncherLog {
     param([string]$Message)
     try {
         $log = Join-Path $script:StateDir 'launcher.log'
+        foreach ($p in @($log, ($log + '.old'))) {
+            # never write through a link (junction / symlink) planted in state\
+            if ([System.IO.File]::Exists($p) -or [System.IO.Directory]::Exists($p)) {
+                if (([System.IO.File]::GetAttributes($p) -band [System.IO.FileAttributes]::ReparsePoint) -ne 0) { return }
+            }
+        }
         if ((Test-Path -LiteralPath $log) -and (Get-Item -LiteralPath $log).Length -gt 262144) {
             Move-Item -LiteralPath $log -Destination ($log + '.old') -Force
         }

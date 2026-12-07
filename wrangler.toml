@@ -1,0 +1,41 @@
+name = "teamviewer-inventory"
+main = "src/index.ts"
+compatibility_date = "2025-05-01"
+# account_id は書かない (public repo)。deploy.yml が CLOUDFLARE_ACCOUNT_ID を env で渡す。
+
+workers_dev = false
+preview_urls = false
+
+routes = [{ pattern = "tv-inventory.ippoan.org", custom_domain = true }]
+
+[vars]
+# Cloudflare Access のチーム domain (例: <team>.cloudflareaccess.com) と、
+# Access アプリの AUD tag。どちらかが空の間は、Access の内側の口
+# (/, /api/list, /api/pcs/*, /admin*) は常に 403 を返す。
+ACCESS_TEAM_DOMAIN = ""
+ACCESS_AUD = ""
+
+# secrets (wrangler secret put。scripts/setup-secrets.sh が入れる):
+#   AGENT_SIGNING_KEY  — 本体スクリプトの署名鍵 (RSA 3072, PKCS#8 PEM)
+#   ADMIN_TOTP_SECRET  — 管理画面の TOTP の秘密 (base32)
+
+[observability]
+enabled = true
+
+[[d1_databases]]
+binding = "DB"
+database_name = "teamviewer-inventory"
+database_id = "df0f32de-09e8-4156-ae92-5b155664c23e"
+migrations_dir = "migrations"
+
+# POST /api/report: 接続元 IP ごとに 1 分 60 回。
+[[ratelimits]]
+name = "REPORT_LIMIT"
+namespace_id = "8130291"
+simple = { limit = 60, period = 60 }
+
+# POST /admin/agent: Access の email ごとに 1 分 5 回 (TOTP の総当たり対策)。
+[[ratelimits]]
+name = "ADMIN_LIMIT"
+namespace_id = "8130292"
+simple = { limit = 5, period = 60 }

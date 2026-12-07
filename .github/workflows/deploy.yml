@@ -1,0 +1,35 @@
+name: Deploy
+
+# main への push だけで本番に出す。job は environment: production (承認者付きの保護をかける前提)。
+# CLOUDFLARE_API_TOKEN / CLOUDFLARE_ACCOUNT_ID は org の secret を使う (repo に同名を作らない)。
+on:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy-production
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment: production
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npx tsc --noEmit
+      - run: npm test
+      - name: D1 migrations
+        run: npx wrangler d1 migrations apply teamviewer-inventory --remote
+      - name: Deploy
+        run: npx wrangler deploy

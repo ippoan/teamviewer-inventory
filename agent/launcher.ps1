@@ -13,12 +13,14 @@ Set-StrictMode -Version 2
 $script:BaseUrl = 'https://tv-inventory.ippoan.org'
 # install.ps1 replaces the placeholder with the contents of agent/signing-pub.xml.
 $script:PublicKeyXml = '__SIGNING_PUB_XML__'
-$script:StateDir = Join-Path $env:ProgramData 'TeamViewerInventory\state'
+# Set in Invoke-Launcher (not at load time, so tests can dot-source this file off Windows).
+$script:StateDir = $null
 $script:TotalSeconds = 30
 
 function Write-LauncherLog {
     param([string]$Message)
     try {
+        if ($null -eq $script:StateDir) { return }
         $log = Join-Path $script:StateDir 'launcher.log'
         foreach ($p in @($log, ($log + '.old'))) {
             # never write through a link (junction / symlink) planted in state\
@@ -52,7 +54,8 @@ function Test-AgentSignature {
     $rsa = $null
     try {
         $rsa = New-Object System.Security.Cryptography.RSACryptoServiceProvider
-        $rsa.PersistKeyInCsp = $false
+        # Windows: never persist. Off Windows the property may not be settable; ignore that.
+        try { $rsa.PersistKeyInCsp = $false } catch { }
         $rsa.FromXmlString($PublicKeyXml)
         if ($rsa.KeySize -lt 3072) { return $false }
         $msg = Get-SignedMessage -Version $Version -Script $Script
@@ -86,6 +89,7 @@ function Test-VersionAllowed {
 
 function Invoke-Launcher {
     $deadline = (Get-Date).AddSeconds($script:TotalSeconds)
+    $script:StateDir = Join-Path $env:ProgramData 'TeamViewerInventory\state'
     $lastPath = Join-Path $script:StateDir 'last_version'
 
     $last = Read-LastVersion -Path $lastPath

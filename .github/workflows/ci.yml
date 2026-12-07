@@ -1,0 +1,36 @@
+name: CI
+
+on:
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  worker:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npx tsc --noEmit
+      - run: npm test
+
+  agent:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: PowerShell syntax (parse only, nothing is executed) + ASCII check
+        run: pwsh -NoProfile -File agent/tests/check-syntax.ps1
+      - name: Signature interop (throwaway key) - Worker signs, openssl and the launcher verify
+        env:
+          REQUIRE_PWSH: "1"
+        run: bash scripts/interop-test.sh
